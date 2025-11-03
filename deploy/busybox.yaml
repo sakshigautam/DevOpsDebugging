@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: busybox
+  namespace: default
+  annotations:
+    vault.hashicorp.com/agent-inject: "true"
+    vault.hashicorp.com/role: "busybox-dev-role"
+    vault.hashicorp.com/agent-inject-secret-grafana-secrets: "deploy/secrets/DEV/grafana_secrets"
+    vault.hashicorp.com/agent-inject-template-grafana-secrets: |
+      {{- with secret "deploy/secrets/DEV/grafana_secrets" -}}
+      export GF_SECURITY_ADMIN_USER="{{ .Data.data.GF_SECURITY_ADMIN_USER }}"
+      export GF_SECURITY_ADMIN_PASSWORD="{{ .Data.data.GF_SECURITY_ADMIN_PASSWORD }}"
+      export GF_DATABASE_PASSWORD="{{ .Data.data.GF_DATABASE_PASSWORD }}"
+      {{- end }}
+spec:
+  serviceAccountName: busybox
+  containers:
+    - name: busybox
+      image: busybox
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          echo "Starting BusyBox pod..."
+          echo "Sourcing Vault secrets..."
+          source /vault/secrets/grafana_secrets
+          echo "GF_SECURITY_ADMIN_USER: $GF_SECURITY_ADMIN_USER"
+          echo "GF_SECURITY_ADMIN_PASSWORD: $GF_SECURITY_ADMIN_PASSWORD"
+          echo "GF_DATABASE_PASSWORD: $GF_DATABASE_PASSWORD"
+          sleep 3600
